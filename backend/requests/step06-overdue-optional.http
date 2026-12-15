@@ -1,0 +1,130 @@
+@base = http://127.0.0.1:8080
+# OPTIONAL, one-time on untouched demo seed order 18 only. This changes seed data.
+
+### Login Staff
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username": "demo_staff01", "password": "CemsDemo!2026"}
+
+> {%
+  client.test("Login Staff", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200 && response.body.code === 200) { client.global.set("s6Staff", response.body.data.token); }
+%}
+
+### Login Student
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username": "demo_student07", "password": "CemsDemo!2026"}
+
+> {%
+  client.test("Login Student", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200 && response.body.code === 200) { client.global.set("s6Student", response.body.data.token); }
+%}
+
+### Check seed order 18 eligibility
+GET {{base}}/api/receive-orders/18
+Authorization: Bearer {{s6Staff}}
+
+> {%
+  client.test("Check seed order 18 eligibility", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "NOTIFIED" && response.body.data.overdue === true && response.body.data.activeExceptionTypes.length === 0); });
+  if (response.status === 200 && response.body.code === 200) { client.global.set("s6SeedFirst", response.body.data.firstNotifiedAt); }
+%}
+
+### Register overdue on seed order 18
+POST {{base}}/api/exception-orders
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{"receiveOrderId": "18", "type": "OVERDUE", "reason": "Step06 overdue integration"}
+
+> {%
+  client.test("Register overdue on seed order 18", function () { client.assert(response.status === 201 && response.body.code === 200); });
+  if (response.status === 201 && response.body.code === 200) { client.global.set("s6Overdue", response.body.data.id); }
+%}
+
+### Start overdue
+POST {{base}}/api/exception-orders/{{s6Overdue}}/start
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Start overdue", function () { client.assert(response.status === 200 && response.body.code === 200); });
+%}
+
+### Remind once
+POST {{base}}/api/exception-orders/{{s6Overdue}}/remind
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Remind once", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "PROCESSING"); });
+%}
+
+### Remind again
+POST {{base}}/api/exception-orders/{{s6Overdue}}/remind
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Remind again", function () { client.assert(response.status === 200 && response.body.code === 200); });
+%}
+
+### Reminder records
+GET {{base}}/api/exception-orders/{{s6Overdue}}/records
+Authorization: Bearer {{s6Staff}}
+
+> {%
+  client.test("Reminder records", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.total === 4 && response.body.data.records.filter(x=>x.action === "REMIND" && x.notificationId !== null).length === 2); });
+%}
+
+### Reminder does not reset notice
+GET {{base}}/api/receive-orders/18
+Authorization: Bearer {{s6Staff}}
+
+> {%
+  client.test("Reminder does not reset notice", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.firstNotifiedAt === client.global.get("s6SeedFirst") && response.body.data.overdue === true); });
+%}
+
+### Read seed pickup code
+GET {{base}}/api/receive-orders/18/pickup-code
+Authorization: Bearer {{s6Student}}
+
+> {%
+  client.test("Read seed pickup code", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200 && response.body.code === 200) { client.global.set("s6SeedCode", response.body.data.pickupCode); }
+%}
+
+### Pickup closes overdue
+POST {{base}}/api/receive-orders/18/pickup
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{"pickupCode": "{{s6SeedCode}}"}
+
+> {%
+  client.test("Pickup closes overdue", function () { client.assert(response.status === 200 && response.body.code === 200); });
+%}
+
+### Overdue resolved automatically
+GET {{base}}/api/exception-orders/{{s6Overdue}}
+Authorization: Bearer {{s6Student}}
+
+> {%
+  client.test("Overdue resolved automatically", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "RESOLVED"); });
+%}
+
+### Overdue progress excludes reminders
+GET {{base}}/api/exception-orders/{{s6Overdue}}/progress
+Authorization: Bearer {{s6Student}}
+
+> {%
+  client.test("Overdue progress excludes reminders", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.map(x=>x.status).join(",") === "OPEN,PROCESSING,RESOLVED"); });
+%}

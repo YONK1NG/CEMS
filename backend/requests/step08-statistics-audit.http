@@ -1,0 +1,207 @@
+@base = http://127.0.0.1:8080
+
+@from = 2000-01-01
+
+@to = 2099-01-01
+
+### Login Staff
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_staff01","password":"CemsDemo!2026"}
+
+> {%
+ client.global.clear("s8Staff");
+ client.test("Login Staff",function(){client.assert(response.status===200 && response.body.code===200);});
+ if(response.status===200 && response.body.code===200) client.global.set("s8Staff",response.body.data.token);
+%}
+
+### Login Admin
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_admin","password":"CemsDemo!2026"}
+
+> {%
+ client.global.clear("s8Admin");
+ client.test("Login Admin",function(){client.assert(response.status===200 && response.body.code===200);});
+ if(response.status===200 && response.body.code===200) client.global.set("s8Admin",response.body.data.token);
+%}
+
+### Login Student
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_student01","password":"CemsDemo!2026"}
+
+> {%
+ client.global.clear("s8Student");
+ client.test("Login Student",function(){client.assert(response.status===200 && response.body.code===200);});
+ if(response.status===200 && response.body.code===200) client.global.set("s8Student",response.body.data.token);
+%}
+
+### Overview staff
+GET {{base}}/api/statistics/overview?from={{from}}&to={{to}}
+Authorization: Bearer {{s8Staff}}
+
+> {%
+ client.test("Overview staff",function(){client.assert(response.status===200 && response.body.code===200 && response.body.data.receiveCount>=0 && response.body.data.signedOrArchivedCount<=response.body.data.receiveCount && /^\d{1,3}\.\d{2}$/.test(response.body.data.signatureRate));});
+%}
+
+### Distribution admin
+GET {{base}}/api/statistics/status-distribution?from={{from}}&to={{to}}
+Authorization: Bearer {{s8Admin}}
+
+> {%
+ client.test("Distribution admin",function(){client.assert(response.status===200 && response.body.code===200 && response.body.data.receive.map(x=>x.status).join(",")==="IN_STOCK,NOTIFIED,PICKED_UP,SIGNED,ARCHIVED" && response.body.data.send.map(x=>x.status).join(",")==="PENDING,ACCEPTED,VERIFIED,COLLECTED,DISPATCHED,CANCELLED,REJECTED");});
+%}
+
+### Empty interval overview
+GET {{base}}/api/statistics/overview?from=2099-01-01&to=2099-01-02
+Authorization: Bearer {{s8Staff}}
+
+> {%
+ client.test("Empty interval overview",function(){client.assert(response.status===200 && response.body.code===200 && response.body.data.receiveCount===0 && response.body.data.sendApplicationCount===0 && response.body.data.dispatchedCount===0 && response.body.data.signatureRate==="0.00");});
+%}
+
+### Empty interval distribution
+GET {{base}}/api/statistics/status-distribution?from=2099-01-01&to=2099-01-02
+Authorization: Bearer {{s8Admin}}
+
+> {%
+ client.test("Empty interval distribution",function(){client.assert(response.status===200 && response.body.code===200 && response.body.data.receive.length===5 && response.body.data.send.length===7 && [...response.body.data.receive,...response.body.data.send].every(x=>x.count===0));});
+%}
+
+### Missing date
+GET {{base}}/api/statistics/overview?from={{from}}
+Authorization: Bearer {{s8Staff}}
+
+> {%
+ client.test("Missing date",function(){client.assert(response.status===400 && response.body.code===40001);});
+%}
+
+### Invalid date
+GET {{base}}/api/statistics/status-distribution?from=2026-02-30&to=2026-03-01
+Authorization: Bearer {{s8Admin}}
+
+> {%
+ client.test("Invalid date",function(){client.assert(response.status===400 && response.body.code===40001);});
+%}
+
+### Reversed dates
+GET {{base}}/api/statistics/overview?from={{to}}&to={{from}}
+Authorization: Bearer {{s8Staff}}
+
+> {%
+ client.test("Reversed dates",function(){client.assert(response.status===400 && response.body.code===40001);});
+%}
+
+### Unknown query
+GET {{base}}/api/statistics/overview?from={{from}}&to={{to}}&unknown=1
+Authorization: Bearer {{s8Staff}}
+
+> {%
+ client.test("Unknown query",function(){client.assert(response.status===400 && response.body.code===40001);});
+%}
+
+### Duplicate date
+GET {{base}}/api/statistics/status-distribution?from={{from}}&to={{to}}&from={{from}}
+Authorization: Bearer {{s8Staff}}
+
+> {%
+ client.test("Duplicate date",function(){client.assert(response.status===400 && response.body.code===40001);});
+%}
+
+### Student forbidden
+GET {{base}}/api/statistics/overview?from={{from}}&to={{to}}
+Authorization: Bearer {{s8Student}}
+
+> {%
+ client.test("Student forbidden",function(){client.assert(response.status===403 && response.body.code===40301);});
+%}
+
+### Missing token
+GET {{base}}/api/statistics/status-distribution?from={{from}}&to={{to}}
+
+> {%
+ client.test("Missing token",function(){client.assert(response.status===401 && response.body.code===40102);});
+%}
+
+### Audit RECEIVE
+GET {{base}}/api/audit/RECEIVE/1?page=1&size=1
+Authorization: Bearer {{s8Staff}}
+
+> {%
+ client.test("Audit RECEIVE",function(){client.assert(response.status===200 && response.body.code===200 && response.body.data.total>=1 && response.body.data.records.length===1 && response.body.data.records[0].businessType==="RECEIVE" && response.body.data.records[0].businessId==="1" && response.body.data.records[0].fromStatus===null && response.body.data.records[0].action==="CREATE");});
+%}
+
+### Audit SEND
+GET {{base}}/api/audit/SEND/1?page=1&size=1
+Authorization: Bearer {{s8Staff}}
+
+> {%
+ client.test("Audit SEND",function(){client.assert(response.status===200 && response.body.code===200 && response.body.data.total>=1 && response.body.data.records.length===1 && response.body.data.records[0].businessType==="SEND" && response.body.data.records[0].businessId==="1" && response.body.data.records[0].fromStatus===null && response.body.data.records[0].action==="SUBMIT");});
+%}
+
+### Audit EXCEPTION
+GET {{base}}/api/audit/EXCEPTION/1?page=1&size=1
+Authorization: Bearer {{s8Staff}}
+
+> {%
+ client.test("Audit EXCEPTION",function(){client.assert(response.status===200 && response.body.code===200 && response.body.data.total>=1 && response.body.data.records.length===1 && response.body.data.records[0].businessType==="EXCEPTION" && response.body.data.records[0].businessId==="1" && response.body.data.records[0].fromStatus===null && response.body.data.records[0].action==="REGISTER");});
+%}
+
+### Audit later page
+GET {{base}}/api/audit/RECEIVE/1?page=1000000&size=1
+Authorization: Bearer {{s8Admin}}
+
+> {%
+ client.test("Audit later page",function(){client.assert(response.status===200 && response.body.code===200 && response.body.data.records.length===0 && response.body.data.total>=1);});
+%}
+
+### Audit missing parent
+GET {{base}}/api/audit/RECEIVE/9223372036854775807
+Authorization: Bearer {{s8Admin}}
+
+> {%
+ client.test("Audit missing parent",function(){client.assert(response.status===404 && response.body.code===40401);});
+%}
+
+### Audit invalid type
+GET {{base}}/api/audit/USER/1
+Authorization: Bearer {{s8Admin}}
+
+> {%
+ client.test("Audit invalid type",function(){client.assert(response.status===400 && response.body.code===40001);});
+%}
+
+### Audit invalid id
+GET {{base}}/api/audit/SEND/0
+Authorization: Bearer {{s8Admin}}
+
+> {%
+ client.test("Audit invalid id",function(){client.assert(response.status===400 && response.body.code===40001);});
+%}
+
+### Audit invalid size
+GET {{base}}/api/audit/EXCEPTION/1?size=101
+Authorization: Bearer {{s8Staff}}
+
+> {%
+ client.test("Audit invalid size",function(){client.assert(response.status===400 && response.body.code===40001);});
+%}
+
+### Audit student forbidden
+GET {{base}}/api/audit/RECEIVE/1
+Authorization: Bearer {{s8Student}}
+
+> {%
+ client.test("Audit student forbidden",function(){client.assert(response.status===403 && response.body.code===40301);});
+%}
+
+### Audit no token
+GET {{base}}/api/audit/SEND/1
+
+> {%
+ client.test("Audit no token",function(){client.assert(response.status===401 && response.body.code===40102);});
+%}

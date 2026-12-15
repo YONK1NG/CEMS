@@ -1,0 +1,325 @@
+@base = http://127.0.0.1:8080
+
+### Login Student
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username": "demo_student01", "password": "CemsDemo!2026"}
+
+> {%
+  client.test("Login Student", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200 && response.body.code === 200) { client.global.set("s6Student", response.body.data.token); }
+%}
+
+### Login Other
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username": "demo_student02", "password": "CemsDemo!2026"}
+
+> {%
+  client.test("Login Other", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200 && response.body.code === 200) { client.global.set("s6Other", response.body.data.token); }
+%}
+
+### Login Staff
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username": "demo_staff01", "password": "CemsDemo!2026"}
+
+> {%
+  client.test("Login Staff", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200 && response.body.code === 200) { client.global.set("s6Staff", response.body.data.token); client.global.set("s6Track", "STEP06-" + Date.now()); }
+%}
+
+### Login Admin
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username": "demo_admin", "password": "CemsDemo!2026"}
+
+> {%
+  client.test("Login Admin", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200 && response.body.code === 200) { client.global.set("s6Admin", response.body.data.token); }
+%}
+
+### Create isolated receive order
+POST {{base}}/api/receive-orders
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{"companyId": "1", "trackingNo": "{{s6Track}}", "studentId": "1", "address": "Step06-A", "shelfId": "1"}
+
+> {%
+  client.test("Create isolated receive order", function () { client.assert(response.status === 201 && response.body.code === 200); });
+  if (response.status === 201 && response.body.code === 200) { client.global.set("s6Receive", response.body.data.id); }
+%}
+
+### Register address error
+POST {{base}}/api/exception-orders
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{"receiveOrderId": "{{s6Receive}}", "type": "ADDRESS_ERROR", "reason": "Step06 internal reason"}
+
+> {%
+  client.test("Register address error", function () { client.assert(response.status === 201 && response.body.code === 200 && response.body.data.status === "OPEN"); });
+  if (response.status === 201 && response.body.code === 200) { client.global.set("s6Exception", response.body.data.id); }
+%}
+
+### Duplicate active exception
+POST {{base}}/api/exception-orders
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{"receiveOrderId": "{{s6Receive}}", "type": "ADDRESS_ERROR", "reason": "Step06 internal reason"}
+
+> {%
+  client.test("Duplicate active exception", function () { client.assert(response.status === 409 && response.body.code === 40906); });
+%}
+
+### Blocked first notice
+POST {{base}}/api/receive-orders/{{s6Receive}}/notify
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Blocked first notice", function () { client.assert(response.status === 409 && response.body.code === 40904); });
+%}
+
+### Student own public detail
+GET {{base}}/api/exception-orders/{{s6Exception}}
+Authorization: Bearer {{s6Student}}
+
+> {%
+  client.test("Student own public detail", function () { client.assert(response.status === 200 && response.body.code === 200 && !("reason" in response.body.data) && !("openedBy" in response.body.data)); });
+%}
+
+### Other student hidden
+GET {{base}}/api/exception-orders/{{s6Exception}}
+Authorization: Bearer {{s6Other}}
+
+> {%
+  client.test("Other student hidden", function () { client.assert(response.status === 404 && response.body.code === 40401); });
+%}
+
+### Student list own
+GET {{base}}/api/exception-orders?receiveOrderId={{s6Receive}}
+Authorization: Bearer {{s6Student}}
+
+> {%
+  client.test("Student list own", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.total === 1); });
+%}
+
+### Student cannot filter owner
+GET {{base}}/api/exception-orders?studentId=1
+Authorization: Bearer {{s6Student}}
+
+> {%
+  client.test("Student cannot filter owner", function () { client.assert(response.status === 403 && response.body.code === 40301); });
+%}
+
+### Student cannot read records
+GET {{base}}/api/exception-orders/{{s6Exception}}/records
+Authorization: Bearer {{s6Student}}
+
+> {%
+  client.test("Student cannot read records", function () { client.assert(response.status === 403 && response.body.code === 40301); });
+%}
+
+### Start address processing
+POST {{base}}/api/exception-orders/{{s6Exception}}/start
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Start address processing", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "PROCESSING"); });
+%}
+
+### Repeat start rejected
+POST {{base}}/api/exception-orders/{{s6Exception}}/start
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Repeat start rejected", function () { client.assert(response.status === 409 && response.body.code === 40901); });
+%}
+
+### Same address by SQL collation
+POST {{base}}/api/exception-orders/{{s6Exception}}/resolve-address
+Authorization: Bearer {{s6Admin}}
+Content-Type: application/json
+
+{"newAddress": "STEP06-A", "resultSummary": "fixed", "remark": "test"}
+
+> {%
+  client.test("Same address by SQL collation", function () { client.assert(response.status === 400 && response.body.code === 40001); });
+%}
+
+### Correct before notice
+POST {{base}}/api/exception-orders/{{s6Exception}}/resolve-address
+Authorization: Bearer {{s6Admin}}
+Content-Type: application/json
+
+{"newAddress": "Step06-B", "resultSummary": "地址已修正", "remark": "internal fix"}
+
+> {%
+  client.test("Correct before notice", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "RESOLVED"); });
+%}
+
+### Records before notice
+GET {{base}}/api/exception-orders/{{s6Exception}}/records
+Authorization: Bearer {{s6Staff}}
+
+> {%
+  client.test("Records before notice", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.total === 3 && response.body.data.records[0].notificationId === null && response.body.data.records[0].oldAddress === "Step06-A"); });
+%}
+
+### Progress public only
+GET {{base}}/api/exception-orders/{{s6Exception}}/progress
+Authorization: Bearer {{s6Student}}
+
+> {%
+  client.test("Progress public only", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.map(x=>x.status).join(",") === "OPEN,PROCESSING,RESOLVED" && response.body.data.every(x=>Object.keys(x).length === 2)); });
+%}
+
+### Notify after correction
+POST {{base}}/api/receive-orders/{{s6Receive}}/notify
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Notify after correction", function () { client.assert(response.status === 200 && response.body.code === 200); });
+%}
+
+### Capture first notice
+GET {{base}}/api/receive-orders/{{s6Receive}}
+Authorization: Bearer {{s6Staff}}
+
+> {%
+  client.test("Capture first notice", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200 && response.body.code === 200) { client.global.set("s6First", response.body.data.firstNotifiedAt); }
+%}
+
+### Fresh parcel not overdue
+POST {{base}}/api/exception-orders
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{"receiveOrderId": "{{s6Receive}}", "type": "OVERDUE", "reason": "too soon"}
+
+> {%
+  client.test("Fresh parcel not overdue", function () { client.assert(response.status === 409 && response.body.code === 40905); });
+%}
+
+### New address exception after resolution
+POST {{base}}/api/exception-orders
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{"receiveOrderId": "{{s6Receive}}", "type": "ADDRESS_ERROR", "reason": "Step06 internal reason"}
+
+> {%
+  client.test("New address exception after resolution", function () { client.assert(response.status === 201 && response.body.code === 200); });
+  if (response.status === 201 && response.body.code === 200) { client.global.set("s6Exception2", response.body.data.id); }
+%}
+
+### Read pickup code as owner
+GET {{base}}/api/receive-orders/{{s6Receive}}/pickup-code
+Authorization: Bearer {{s6Student}}
+
+> {%
+  client.test("Read pickup code as owner", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200 && response.body.code === 200) { client.global.set("s6Pickup", response.body.data.pickupCode); }
+%}
+
+### Address error blocks pickup
+POST {{base}}/api/receive-orders/{{s6Receive}}/pickup
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{"pickupCode": "{{s6Pickup}}"}
+
+> {%
+  client.test("Address error blocks pickup", function () { client.assert(response.status === 409 && response.body.code === 40904); });
+%}
+
+### Start second address exception
+POST {{base}}/api/exception-orders/{{s6Exception2}}/start
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Start second address exception", function () { client.assert(response.status === 200 && response.body.code === 200); });
+%}
+
+### Correct after notice
+POST {{base}}/api/exception-orders/{{s6Exception2}}/resolve-address
+Authorization: Bearer {{s6Admin}}
+Content-Type: application/json
+
+{"newAddress": "Step06-C", "resultSummary": "地址已修正", "remark": "internal second fix"}
+
+> {%
+  client.test("Correct after notice", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "RESOLVED"); });
+%}
+
+### Address updated notice linked
+GET {{base}}/api/exception-orders/{{s6Exception2}}/records
+Authorization: Bearer {{s6Admin}}
+
+> {%
+  client.test("Address updated notice linked", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.records[0].notificationId !== null); });
+%}
+
+### First notice unchanged
+GET {{base}}/api/receive-orders/{{s6Receive}}
+Authorization: Bearer {{s6Staff}}
+
+> {%
+  client.test("First notice unchanged", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.firstNotifiedAt === client.global.get("s6First") && response.body.data.address === "Step06-C"); });
+%}
+
+### Pickup after correction
+POST {{base}}/api/receive-orders/{{s6Receive}}/pickup
+Authorization: Bearer {{s6Staff}}
+Content-Type: application/json
+
+{"pickupCode": "{{s6Pickup}}"}
+
+> {%
+  client.test("Pickup after correction", function () { client.assert(response.status === 200 && response.body.code === 200); });
+%}
+
+### Sign
+POST {{base}}/api/receive-orders/{{s6Receive}}/sign
+Authorization: Bearer {{s6Student}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Sign", function () { client.assert(response.status === 200 && response.body.code === 200); });
+%}
+
+### Archive
+POST {{base}}/api/receive-orders/{{s6Receive}}/archive
+Authorization: Bearer {{s6Admin}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Archive", function () { client.assert(response.status === 200 && response.body.code === 200); });
+%}

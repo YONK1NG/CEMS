@@ -1,0 +1,44 @@
+# Java / Maven
+**/target/
+*.class
+*.jar
+*.war
+
+# Vue / Node.js
+**/node_modules/
+**/dist/
+**/coverage/
+**/.vite/
+
+# IDE
+**/.idea/
+**/.vscode/
+*.iml
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+**/application-local.yml
+**/application-local.yaml
+**/application-secret.yml
+**/application-secret.yaml
+**/secrets/
+*.pem
+*.key
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.swp
+
+# Operating system
+Thumbs.db
+.DS_Store
+
+# Private reports and test evidence
+*.docx
+*.zip
+*.sql.bak
+docs/api-test/results/

@@ -1,0 +1,326 @@
+@base = http://127.0.0.1:8080
+
+@companyCode = STEP04_CO
+
+@shelfCode = STEP04_SH
+
+### student login
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_student01","password":"CemsDemo!2026"}
+
+> {%
+  client.test("student login", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200) client.global.set("studentToken", response.body.data.token);
+%}
+
+### staff login
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_staff01","password":"CemsDemo!2026"}
+
+> {%
+  client.test("staff login", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200) client.global.set("staffToken", response.body.data.token);
+%}
+
+### admin login
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_admin","password":"CemsDemo!2026"}
+
+> {%
+  client.test("admin login", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200) client.global.set("adminToken", response.body.data.token);
+%}
+
+### Missing token
+GET {{base}}/api/companies
+
+> {%
+  client.test("Missing token", function () { client.assert(response.status === 401 && response.body.code === 40102); });
+%}
+
+### Student companies
+GET {{base}}/api/companies?page=1&size=10
+Authorization: Bearer {{studentToken}}
+
+> {%
+  client.test("Student companies", function () { client.assert(response.status === 200 && response.body.data.records.every(r => r.enabled === true)); });
+%}
+
+### Student shelves forbidden
+GET {{base}}/api/shelves
+Authorization: Bearer {{studentToken}}
+
+> {%
+  client.test("Student shelves forbidden", function () { client.assert(response.status === 403 && response.body.code === 40301); });
+%}
+
+### Staff shelves
+GET {{base}}/api/shelves
+Authorization: Bearer {{staffToken}}
+
+> {%
+  client.test("Staff shelves", function () { client.assert(response.status === 200 && response.body.data.records.every(r => r.enabled === true)); });
+%}
+
+### Staff cannot specify enabled
+GET {{base}}/api/companies?enabled=true
+Authorization: Bearer {{staffToken}}
+
+> {%
+  client.test("Staff cannot specify enabled", function () { client.assert(response.status === 403 && response.body.code === 40301); });
+%}
+
+### Staff cannot create
+POST {{base}}/api/shelves
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{"code":"FORBIDDEN_TEST","name":"Forbidden"}
+
+> {%
+  client.test("Staff cannot create", function () { client.assert(response.status === 403 && response.body.code === 40301); });
+%}
+
+### Duplicate query parameters
+GET {{base}}/api/companies?page=1&page=2
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("Duplicate query parameters", function () { client.assert(response.status === 400 && response.body.code === 40001); });
+%}
+
+### Create company (40902 acceptable on rerun)
+POST {{base}}/api/companies
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"code":"{{companyCode}}","name":"Step04 test"}
+
+> {%
+  client.test("Create company (40902 acceptable on rerun)", function () { client.assert((response.status === 201 && response.body.code === 200) || (response.status === 409 && response.body.code === 40902)); });
+%}
+
+### Find test company
+GET {{base}}/api/companies?code={{companyCode}}
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("Find test company", function () { client.assert(response.status === 200 && response.body.data.total === 1); });
+  if (response.status === 200 && response.body.data.records.length === 1) client.global.set("companyId",response.body.data.records[0].id);
+%}
+
+### Duplicate company
+POST {{base}}/api/companies
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"code":"{{companyCode}}","name":"Step04 test"}
+
+> {%
+  client.test("Duplicate company", function () { client.assert(response.status === 409 && response.body.code === 40902); });
+%}
+
+### Rename company
+PATCH {{base}}/api/companies/{{companyId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"name":"Step04 renamed"}
+
+> {%
+  client.test("Rename company", function () { client.assert(response.status === 200 && response.body.data.name === "Step04 renamed"); });
+  if (response.status === 200) client.global.set("companyUpdatedAt",response.body.data.updatedAt);
+%}
+
+### Rename idempotent company
+PATCH {{base}}/api/companies/{{companyId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"name":"Step04 renamed"}
+
+> {%
+  client.test("Rename idempotent company", function () { client.assert(response.status === 200 && response.body.data.updatedAt === client.global.get("companyUpdatedAt")); });
+%}
+
+### Reject code change company
+PATCH {{base}}/api/companies/{{companyId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"name":"Invalid","code":"CHANGED"}
+
+> {%
+  client.test("Reject code change company", function () { client.assert(response.status === 400 && response.body.code === 40001); });
+%}
+
+### Disable company
+PATCH {{base}}/api/companies/{{companyId}}/enabled
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"enabled":false}
+
+> {%
+  client.test("Disable company", function () { client.assert(response.status === 200 && response.body.data.enabled === false); });
+  if (response.status === 200) client.global.set("companyDisabledAt",response.body.data.updatedAt);
+%}
+
+### Disable idempotent company
+PATCH {{base}}/api/companies/{{companyId}}/enabled
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"enabled":false}
+
+> {%
+  client.test("Disable idempotent company", function () { client.assert(response.status === 200 && response.body.data.updatedAt === client.global.get("companyDisabledAt")); });
+%}
+
+### Staff cannot see disabled company
+GET {{base}}/api/companies?code={{companyCode}}
+Authorization: Bearer {{staffToken}}
+
+> {%
+  client.test("Staff cannot see disabled company", function () { client.assert(response.status === 200 && response.body.data.total === 0); });
+%}
+
+### Admin sees disabled company
+GET {{base}}/api/companies?code={{companyCode}}&enabled=false
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("Admin sees disabled company", function () { client.assert(response.status === 200 && response.body.data.total === 1); });
+%}
+
+### Restore company
+PATCH {{base}}/api/companies/{{companyId}}/enabled
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"enabled":true}
+
+> {%
+  client.test("Restore company", function () { client.assert(response.status === 200 && response.body.data.enabled === true); });
+%}
+
+### Create shelf (40902 acceptable on rerun)
+POST {{base}}/api/shelves
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"code":"{{shelfCode}}","name":"Step04 test"}
+
+> {%
+  client.test("Create shelf (40902 acceptable on rerun)", function () { client.assert((response.status === 201 && response.body.code === 200) || (response.status === 409 && response.body.code === 40902)); });
+%}
+
+### Find test shelf
+GET {{base}}/api/shelves?code={{shelfCode}}
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("Find test shelf", function () { client.assert(response.status === 200 && response.body.data.total === 1); });
+  if (response.status === 200 && response.body.data.records.length === 1) client.global.set("shelfId",response.body.data.records[0].id);
+%}
+
+### Duplicate shelf
+POST {{base}}/api/shelves
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"code":"{{shelfCode}}","name":"Step04 test"}
+
+> {%
+  client.test("Duplicate shelf", function () { client.assert(response.status === 409 && response.body.code === 40902); });
+%}
+
+### Rename shelf
+PATCH {{base}}/api/shelves/{{shelfId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"name":"Step04 renamed"}
+
+> {%
+  client.test("Rename shelf", function () { client.assert(response.status === 200 && response.body.data.name === "Step04 renamed"); });
+  if (response.status === 200) client.global.set("shelfUpdatedAt",response.body.data.updatedAt);
+%}
+
+### Rename idempotent shelf
+PATCH {{base}}/api/shelves/{{shelfId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"name":"Step04 renamed"}
+
+> {%
+  client.test("Rename idempotent shelf", function () { client.assert(response.status === 200 && response.body.data.updatedAt === client.global.get("shelfUpdatedAt")); });
+%}
+
+### Reject code change shelf
+PATCH {{base}}/api/shelves/{{shelfId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"name":"Invalid","code":"CHANGED"}
+
+> {%
+  client.test("Reject code change shelf", function () { client.assert(response.status === 400 && response.body.code === 40001); });
+%}
+
+### Disable shelf
+PATCH {{base}}/api/shelves/{{shelfId}}/enabled
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"enabled":false}
+
+> {%
+  client.test("Disable shelf", function () { client.assert(response.status === 200 && response.body.data.enabled === false); });
+  if (response.status === 200) client.global.set("shelfDisabledAt",response.body.data.updatedAt);
+%}
+
+### Disable idempotent shelf
+PATCH {{base}}/api/shelves/{{shelfId}}/enabled
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"enabled":false}
+
+> {%
+  client.test("Disable idempotent shelf", function () { client.assert(response.status === 200 && response.body.data.updatedAt === client.global.get("shelfDisabledAt")); });
+%}
+
+### Staff cannot see disabled shelf
+GET {{base}}/api/shelves?code={{shelfCode}}
+Authorization: Bearer {{staffToken}}
+
+> {%
+  client.test("Staff cannot see disabled shelf", function () { client.assert(response.status === 200 && response.body.data.total === 0); });
+%}
+
+### Admin sees disabled shelf
+GET {{base}}/api/shelves?code={{shelfCode}}&enabled=false
+Authorization: Bearer {{adminToken}}
+
+> {%
+  client.test("Admin sees disabled shelf", function () { client.assert(response.status === 200 && response.body.data.total === 1); });
+%}
+
+### Restore shelf
+PATCH {{base}}/api/shelves/{{shelfId}}/enabled
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"enabled":true}
+
+> {%
+  client.test("Restore shelf", function () { client.assert(response.status === 200 && response.body.data.enabled === true); });
+%}

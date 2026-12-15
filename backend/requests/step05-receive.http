@@ -1,0 +1,337 @@
+@base = http://127.0.0.1:8080
+
+### Login demo_student01
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_student01","password":"CemsDemo!2026"}
+
+> {%
+  client.test("Login demo_student01", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200) client.global.set("s5Student", response.body.data.token);
+%}
+
+### Login demo_student02
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_student02","password":"CemsDemo!2026"}
+
+> {%
+  client.test("Login demo_student02", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200) client.global.set("s5Other", response.body.data.token);
+%}
+
+### Login demo_staff01
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_staff01","password":"CemsDemo!2026"}
+
+> {%
+  client.test("Login demo_staff01", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200) client.global.set("s5Staff", response.body.data.token); client.global.set("s5Track", "STEP05-" + Date.now());
+%}
+
+### Login demo_staff02
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_staff02","password":"CemsDemo!2026"}
+
+> {%
+  client.test("Login demo_staff02", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200) client.global.set("s5Staff2", response.body.data.token);
+%}
+
+### Login demo_admin
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_admin","password":"CemsDemo!2026"}
+
+> {%
+  client.test("Login demo_admin", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200) client.global.set("s5Admin", response.body.data.token);
+%}
+
+### Student list
+GET {{base}}/api/receive-orders?page=1&size=100
+Authorization: Bearer {{s5Student}}
+
+> {%
+  client.test("Student list", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.records.every(r => r.studentId === "1" && !("pickupCode" in r))); });
+%}
+
+### Overdue filter
+GET {{base}}/api/receive-orders?overdue=true&size=100
+Authorization: Bearer {{s5Staff}}
+
+> {%
+  client.test("Overdue filter", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.records.every(r => r.overdue === true && r.status === "NOTIFIED")); });
+%}
+
+### Student cannot specify studentId
+GET {{base}}/api/receive-orders?studentId=1
+Authorization: Bearer {{s5Student}}
+
+> {%
+  client.test("Student cannot specify studentId", function () { client.assert(response.status === 403 && response.body.code === 40301); });
+%}
+
+### Create receive
+POST {{base}}/api/receive-orders
+Authorization: Bearer {{s5Staff}}
+Content-Type: application/json
+
+{"companyId":"1","trackingNo":"{{s5Track}}","studentId":"1","address":"测试校园1号楼","shelfId":"1"}
+
+> {%
+  client.test("Create receive", function () { client.assert(response.status === 201 && response.body.code === 200 && response.body.data.status === "IN_STOCK" && !("pickupCode" in response.body.data)); });
+  if (response.status === 201) client.global.set("s5Id", response.body.data.id);
+%}
+
+### Duplicate tracking
+POST {{base}}/api/receive-orders
+Authorization: Bearer {{s5Staff}}
+Content-Type: application/json
+
+{"companyId":"1","trackingNo":"{{s5Track}}","studentId":"1","address":"测试校园1号楼","shelfId":"1"}
+
+> {%
+  client.test("Duplicate tracking", function () { client.assert(response.status === 409 && response.body.code === 40902); });
+%}
+
+### Disabled company
+POST {{base}}/api/receive-orders
+Authorization: Bearer {{s5Staff}}
+Content-Type: application/json
+
+{"companyId":"10","trackingNo":"{{s5Track}}-D","studentId":"1","address":"测试校园1号楼","shelfId":"1"}
+
+> {%
+  client.test("Disabled company", function () { client.assert(response.status === 409 && response.body.code === 40903); });
+%}
+
+### Other student cannot see detail
+GET {{base}}/api/receive-orders/{{s5Id}}
+Authorization: Bearer {{s5Other}}
+
+> {%
+  client.test("Other student cannot see detail", function () { client.assert(response.status === 404 && response.body.code === 40401); });
+%}
+
+### Code before notification
+GET {{base}}/api/receive-orders/{{s5Id}}/pickup-code
+Authorization: Bearer {{s5Student}}
+
+> {%
+  client.test("Code before notification", function () { client.assert(response.status === 409 && response.body.code === 40901); });
+%}
+
+### Notify
+POST {{base}}/api/receive-orders/{{s5Id}}/notify
+Authorization: Bearer {{s5Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Notify", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "NOTIFIED"); });
+%}
+
+### Repeated notify
+POST {{base}}/api/receive-orders/{{s5Id}}/notify
+Authorization: Bearer {{s5Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Repeated notify", function () { client.assert(response.status === 409 && response.body.code === 40901); });
+%}
+
+### Staff cannot read code
+GET {{base}}/api/receive-orders/{{s5Id}}/pickup-code
+Authorization: Bearer {{s5Staff}}
+
+> {%
+  client.test("Staff cannot read code", function () { client.assert(response.status === 403 && response.body.code === 40301); });
+%}
+
+### Student reads code
+GET {{base}}/api/receive-orders/{{s5Id}}/pickup-code
+Authorization: Bearer {{s5Student}}
+
+> {%
+  client.test("Student reads code", function () { client.assert(response.status === 200 && response.body.code === 200 && (/^\d{6}$/).test(response.body.data.pickupCode)); });
+  if (response.status === 200) { let c = response.body.data.pickupCode; client.global.set("s5Code", c); client.global.set("s5Wrong", c === "000000" ? "000001" : "000000"); }
+%}
+
+### Student notification
+GET {{base}}/api/notifications?unread=true&size=100
+Authorization: Bearer {{s5Student}}
+
+> {%
+  client.test("Student notification", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.records.some(r => r.receiveOrderId === client.global.get("s5Id") && r.kind === "FIRST" && !("pickupCode" in r))); });
+  if (response.status === 200) { let n=response.body.data.records.find(r=>r.receiveOrderId===client.global.get("s5Id")); if(n) client.global.set("s5Msg",n.id); }
+%}
+
+### Read notification
+PATCH {{base}}/api/notifications/{{s5Msg}}/read
+Authorization: Bearer {{s5Student}}
+
+> {%
+  client.test("Read notification", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if(response.status===200) client.global.set("s5ReadAt",response.body.data.readAt);
+%}
+
+### Read again idempotent
+PATCH {{base}}/api/notifications/{{s5Msg}}/read
+Authorization: Bearer {{s5Student}}
+
+> {%
+  client.test("Read again idempotent", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.readAt === client.global.get("s5ReadAt")); });
+%}
+
+### Other student cannot read notification
+PATCH {{base}}/api/notifications/{{s5Msg}}/read
+Authorization: Bearer {{s5Other}}
+
+> {%
+  client.test("Other student cannot read notification", function () { client.assert(response.status === 404 && response.body.code === 40401); });
+%}
+
+### Wrong pickup 1
+POST {{base}}/api/receive-orders/{{s5Id}}/pickup
+Authorization: Bearer {{s5Staff}}
+Content-Type: application/json
+
+{"pickupCode":"{{s5Wrong}}"}
+
+> {%
+  client.test("Wrong pickup 1", function () { client.assert(response.status === 422 && response.body.code === 42201 && response.body.data.remainingAttempts === 4); });
+%}
+
+### Wrong pickup 2
+POST {{base}}/api/receive-orders/{{s5Id}}/pickup
+Authorization: Bearer {{s5Staff}}
+Content-Type: application/json
+
+{"pickupCode":"{{s5Wrong}}"}
+
+> {%
+  client.test("Wrong pickup 2", function () { client.assert(response.status === 422 && response.body.code === 42201 && response.body.data.remainingAttempts === 3); });
+%}
+
+### Wrong pickup 3
+POST {{base}}/api/receive-orders/{{s5Id}}/pickup
+Authorization: Bearer {{s5Staff}}
+Content-Type: application/json
+
+{"pickupCode":"{{s5Wrong}}"}
+
+> {%
+  client.test("Wrong pickup 3", function () { client.assert(response.status === 422 && response.body.code === 42201 && response.body.data.remainingAttempts === 2); });
+%}
+
+### Wrong pickup 4
+POST {{base}}/api/receive-orders/{{s5Id}}/pickup
+Authorization: Bearer {{s5Staff}}
+Content-Type: application/json
+
+{"pickupCode":"{{s5Wrong}}"}
+
+> {%
+  client.test("Wrong pickup 4", function () { client.assert(response.status === 422 && response.body.code === 42201 && response.body.data.remainingAttempts === 1); });
+%}
+
+### Wrong pickup 5
+POST {{base}}/api/receive-orders/{{s5Id}}/pickup
+Authorization: Bearer {{s5Staff}}
+Content-Type: application/json
+
+{"pickupCode":"{{s5Wrong}}"}
+
+> {%
+  client.test("Wrong pickup 5", function () { client.assert(response.status === 429 && response.body.code === 42901 && response.body.data.remainingSeconds === 600); });
+%}
+
+### Correct code still blocked for locked staff
+POST {{base}}/api/receive-orders/{{s5Id}}/pickup
+Authorization: Bearer {{s5Staff}}
+Content-Type: application/json
+
+{"pickupCode":"{{s5Code}}"}
+
+> {%
+  client.test("Correct code still blocked for locked staff", function () { client.assert(response.status === 429 && response.body.code === 42901); });
+%}
+
+### Another staff can pick up
+POST {{base}}/api/receive-orders/{{s5Id}}/pickup
+Authorization: Bearer {{s5Staff2}}
+Content-Type: application/json
+
+{"pickupCode":"{{s5Code}}"}
+
+> {%
+  client.test("Another staff can pick up", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "PICKED_UP"); });
+%}
+
+### Code no longer visible
+GET {{base}}/api/receive-orders/{{s5Id}}/pickup-code
+Authorization: Bearer {{s5Student}}
+
+> {%
+  client.test("Code no longer visible", function () { client.assert(response.status === 409 && response.body.code === 40901); });
+%}
+
+### Sign
+POST {{base}}/api/receive-orders/{{s5Id}}/sign
+Authorization: Bearer {{s5Student}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Sign", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "SIGNED"); });
+%}
+
+### Repeat sign
+POST {{base}}/api/receive-orders/{{s5Id}}/sign
+Authorization: Bearer {{s5Student}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Repeat sign", function () { client.assert(response.status === 409 && response.body.code === 40901); });
+%}
+
+### Archive
+POST {{base}}/api/receive-orders/{{s5Id}}/archive
+Authorization: Bearer {{s5Admin}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Archive", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "ARCHIVED"); });
+%}
+
+### Progress
+GET {{base}}/api/receive-orders/{{s5Id}}/progress
+Authorization: Bearer {{s5Student}}
+
+> {%
+  client.test("Progress", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.map(r=>r.status).join(",") === "IN_STOCK,NOTIFIED,PICKED_UP,SIGNED,ARCHIVED" && response.body.data.every(r=>Object.keys(r).length===2)); });
+%}
+
+### Final detail
+GET {{base}}/api/receive-orders/{{s5Id}}
+Authorization: Bearer {{s5Staff}}
+
+> {%
+  client.test("Final detail", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "ARCHIVED" && !("pickupCode" in response.body.data) && response.body.data.signedAt !== null); });
+%}

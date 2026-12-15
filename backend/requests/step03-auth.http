@@ -1,0 +1,119 @@
+@base = http://127.0.0.1:8080
+@studentNew = step03_student
+@staffNew = step03_staff
+
+### Health: 200
+GET {{base}}/api/health
+
+### Login student: 200, no-store
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_student01","password":"CemsDemo!2026"}
+
+> {% client.global.set("studentToken", response.body.data.token); %}
+
+### Me: 200
+GET {{base}}/api/auth/me
+Authorization: Bearer {{studentToken}}
+
+### Missing token: 40102
+GET {{base}}/api/auth/me
+
+### Forbidden: 40301
+GET {{base}}/api/users
+Authorization: Bearer {{studentToken}}
+
+### Disabled login: 40101
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_student12","password":"CemsDemo!2026"}
+
+### Staff login
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_staff01","password":"CemsDemo!2026"}
+
+> {% client.global.set("staffToken", response.body.data.token); %}
+
+### Student lookup: 200
+GET {{base}}/api/users/student-lookup?username=demo_student01
+Authorization: Bearer {{staffToken}}
+
+### Disabled student lookup: 40401
+GET {{base}}/api/users/student-lookup?username=demo_student12
+Authorization: Bearer {{staffToken}}
+
+### Admin login
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"demo_admin","password":"CemsDemo!2026"}
+
+> {% client.global.set("adminToken", response.body.data.token); %}
+
+### Admin list: 200
+GET {{base}}/api/users?page=1&size=10&role=STUDENT&enabled=true
+Authorization: Bearer {{adminToken}}
+
+### Create a test student: 201 (40902 if previously created)
+POST {{base}}/api/auth/register
+Content-Type: application/json
+
+{"username":"{{studentNew}}","password":"CemsTest!2026","displayName":"Step03测试学生"}
+
+> {% if (response.status === 201) client.global.set("testStudentId", response.body.data.id); %}
+
+### Duplicate student: 40902
+POST {{base}}/api/auth/register
+Content-Type: application/json
+
+{"username":"{{studentNew}}","password":"CemsTest!2026","displayName":"Step03测试学生"}
+
+### Extra role field: 40001
+POST {{base}}/api/auth/register
+Content-Type: application/json
+
+{"username":"invalid_role_test","password":"CemsTest!2026","displayName":"非法角色测试","role":"ADMIN"}
+
+### Create staff: 201
+POST {{base}}/api/users/staff
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"username":"{{staffNew}}","password":"CemsTest!2026","displayName":"Step03测试员工"}
+
+### Login new student; save id for reruns
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username":"{{studentNew}}","password":"CemsTest!2026"}
+
+> {% client.global.set("testStudentToken", response.body.data.token); client.global.set("testStudentId", response.body.data.user.id); %}
+
+### Disable only newly created test student: 200
+PATCH {{base}}/api/users/{{testStudentId}}/enabled
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"enabled":false}
+
+### Existing token now rejected: 40302
+GET {{base}}/api/auth/me
+Authorization: Bearer {{testStudentToken}}
+
+### Restore test student: 200
+PATCH {{base}}/api/users/{{testStudentId}}/enabled
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"enabled":true}
+
+### Admin cannot be disabled: 40901
+PATCH {{base}}/api/users/16/enabled
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"enabled":false}

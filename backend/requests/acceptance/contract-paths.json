@@ -1,0 +1,198 @@
+{
+  "auth_01": [
+    "POST",
+    "/api/auth/register"
+  ],
+  "auth_02": [
+    "POST",
+    "/api/auth/login"
+  ],
+  "auth_03": [
+    "GET",
+    "/api/auth/me"
+  ],
+  "usr_01": [
+    "GET",
+    "/api/users"
+  ],
+  "usr_02": [
+    "POST",
+    "/api/users/staff"
+  ],
+  "usr_03": [
+    "PATCH",
+    "/api/users/{id}/enabled"
+  ],
+  "usr_04": [
+    "GET",
+    "/api/users/student-lookup"
+  ],
+  "co_01": [
+    "GET",
+    "/api/companies"
+  ],
+  "co_02": [
+    "POST",
+    "/api/companies"
+  ],
+  "co_03": [
+    "PATCH",
+    "/api/companies/{id}"
+  ],
+  "co_04": [
+    "PATCH",
+    "/api/companies/{id}/enabled"
+  ],
+  "sh_01": [
+    "GET",
+    "/api/shelves"
+  ],
+  "sh_02": [
+    "POST",
+    "/api/shelves"
+  ],
+  "sh_03": [
+    "PATCH",
+    "/api/shelves/{id}"
+  ],
+  "sh_04": [
+    "PATCH",
+    "/api/shelves/{id}/enabled"
+  ],
+  "rec_01": [
+    "GET",
+    "/api/receive-orders"
+  ],
+  "rec_03": [
+    "POST",
+    "/api/receive-orders"
+  ],
+  "rec_02": [
+    "GET",
+    "/api/receive-orders/{id}"
+  ],
+  "rec_04": [
+    "POST",
+    "/api/receive-orders/{id}/notify"
+  ],
+  "rec_05": [
+    "GET",
+    "/api/receive-orders/{id}/pickup-code"
+  ],
+  "rec_06": [
+    "POST",
+    "/api/receive-orders/{id}/pickup"
+  ],
+  "rec_07": [
+    "POST",
+    "/api/receive-orders/{id}/sign"
+  ],
+  "rec_08": [
+    "POST",
+    "/api/receive-orders/{id}/archive"
+  ],
+  "rec_09": [
+    "GET",
+    "/api/receive-orders/{id}/progress"
+  ],
+  "msg_01": [
+    "GET",
+    "/api/notifications"
+  ],
+  "msg_02": [
+    "PATCH",
+    "/api/notifications/{id}/read"
+  ],
+  "snd_01": [
+    "GET",
+    "/api/send-orders"
+  ],
+  "snd_03": [
+    "POST",
+    "/api/send-orders"
+  ],
+  "snd_02": [
+    "GET",
+    "/api/send-orders/{id}"
+  ],
+  "snd_04": [
+    "POST",
+    "/api/send-orders/{id}/accept"
+  ],
+  "snd_05": [
+    "POST",
+    "/api/send-orders/{id}/verify"
+  ],
+  "snd_06": [
+    "POST",
+    "/api/send-orders/{id}/collect"
+  ],
+  "snd_07": [
+    "POST",
+    "/api/send-orders/{id}/dispatch"
+  ],
+  "snd_08": [
+    "POST",
+    "/api/send-orders/{id}/cancel"
+  ],
+  "snd_09": [
+    "POST",
+    "/api/send-orders/{id}/reject"
+  ],
+  "snd_10": [
+    "GET",
+    "/api/send-orders/{id}/progress"
+  ],
+  "snd_11": [
+    "GET",
+    "/api/send-orders/{id}/records"
+  ],
+  "exc_01": [
+    "GET",
+    "/api/exception-orders"
+  ],
+  "exc_03": [
+    "POST",
+    "/api/exception-orders"
+  ],
+  "exc_02": [
+    "GET",
+    "/api/exception-orders/{id}"
+  ],
+  "exc_04": [
+    "POST",
+    "/api/exception-orders/{id}/start"
+  ],
+  "exc_05": [
+    "POST",
+    "/api/exception-orders/{id}/remind"
+  ],
+  "exc_06": [
+    "POST",
+    "/api/exception-orders/{id}/resolve-address"
+  ],
+  "exc_07": [
+    "GET",
+    "/api/exception-orders/{id}/records"
+  ],
+  "exc_08": [
+    "GET",
+    "/api/exception-orders/{id}/progress"
+  ],
+  "aud_01": [
+    "GET",
+    "/api/audit/{businessType}/{id}"
+  ],
+  "stat_01": [
+    "GET",
+    "/api/statistics/overview"
+  ],
+  "stat_02": [
+    "GET",
+    "/api/statistics/status-distribution"
+  ],
+  "sys_01": [
+    "GET",
+    "/api/health"
+  ]
+}

@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: cems-backend
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: "jdbc:mysql://127.0.0.1:3306/cems?useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8"
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD}
+    hikari:
+      connection-timeout: 2000
+      initialization-fail-timeout: -1
+      maximum-pool-size: 10
+  sql:
+    init:
+      mode: never
+  jackson:
+    default-property-inclusion: always
+    time-zone: Asia/Shanghai
+    deserialization:
+      fail-on-unknown-properties: true
+server:
+  port: 8080
+  address: 127.0.0.1
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    db-config:
+      id-type: auto
+springdoc:
+  api-docs:
+    version: openapi_3_0
+    enabled: false
+  swagger-ui:
+    enabled: false
+knife4j:
+  enable: false

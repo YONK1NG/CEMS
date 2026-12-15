@@ -1,0 +1,420 @@
+@base = http://127.0.0.1:8080
+
+### Login Student
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username": "demo_student01", "password": "CemsDemo!2026"}
+
+> {%
+  client.test("Login Student", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200 && response.body.code === 200) { client.global.set("s7Student", response.body.data.token); }
+%}
+
+### Login Other
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username": "demo_student02", "password": "CemsDemo!2026"}
+
+> {%
+  client.test("Login Other", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200 && response.body.code === 200) { client.global.set("s7Other", response.body.data.token); }
+%}
+
+### Login Staff
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username": "demo_staff01", "password": "CemsDemo!2026"}
+
+> {%
+  client.test("Login Staff", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200 && response.body.code === 200) { client.global.set("s7Staff", response.body.data.token); client.global.set("s7Track", "STEP07-" + Date.now()); }
+%}
+
+### Login Admin
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"username": "demo_admin", "password": "CemsDemo!2026"}
+
+> {%
+  client.test("Login Admin", function () { client.assert(response.status === 200 && response.body.code === 200); });
+  if (response.status === 200 && response.body.code === 200) { client.global.set("s7Admin", response.body.data.token); }
+%}
+
+### Reject client supplied trackingNo
+POST {{base}}/api/send-orders
+Authorization: Bearer {{s7Student}}
+Content-Type: application/json
+
+{"companyId": "1", "senderName": "Step07 Sender", "senderPhone": "00000000001", "senderAddress": "Campus Test", "recipientName": "Step07 Receiver", "recipientPhone": "00000000002", "recipientAddress": "Test Address", "itemDescription": "STEP07-{{s7Track}}", "trackingNo": "X"}
+
+> {%
+  client.test("Reject client supplied trackingNo", function () { client.assert(response.status === 400 && response.body.code === 40001); });
+%}
+
+### Create Main
+POST {{base}}/api/send-orders
+Authorization: Bearer {{s7Student}}
+Content-Type: application/json
+
+{"companyId": "1", "senderName": "Step07 Sender", "senderPhone": "00000000001", "senderAddress": "Campus Test", "recipientName": "Step07 Receiver", "recipientPhone": "00000000002", "recipientAddress": "Test Address", "itemDescription": "STEP07-{{s7Track}}"}
+
+> {%
+  client.test("Create Main", function () { client.assert(response.status === 201 && response.body.code === 200 && response.body.data.status === "PENDING"); });
+  if (response.status === 201 && response.body.code === 200) { client.global.set("s7Main", response.body.data.id); }
+%}
+
+### Main detail Student
+GET {{base}}/api/send-orders/{{s7Main}}
+Authorization: Bearer {{s7Student}}
+
+> {%
+  client.test("Main detail Student", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.trackingNo === null && response.body.data.weightKg === null && response.body.data.fee === null); });
+%}
+
+### Main detail Other
+GET {{base}}/api/send-orders/{{s7Main}}
+Authorization: Bearer {{s7Other}}
+
+> {%
+  client.test("Main detail Other", function () { client.assert(response.status === 404 && response.body.code === 40401); });
+%}
+
+### Reject student filter
+GET {{base}}/api/send-orders?studentId=1
+Authorization: Bearer {{s7Student}}
+
+> {%
+  client.test("Reject student filter", function () { client.assert(response.status === 403 && response.body.code === 40301); });
+%}
+
+### Main cancel 40401
+POST {{base}}/api/send-orders/{{s7Main}}/cancel
+Authorization: Bearer {{s7Other}}
+Content-Type: application/json
+
+{"reason": "not owner"}
+
+> {%
+  client.test("Main cancel 40401", function () { client.assert(response.status === 404 && response.body.code === 40401); });
+%}
+
+### Main dispatch 40901
+POST {{base}}/api/send-orders/{{s7Main}}/dispatch
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Main dispatch 40901", function () { client.assert(response.status === 409 && response.body.code === 40901); });
+%}
+
+### Main accept 200
+POST {{base}}/api/send-orders/{{s7Main}}/accept
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Main accept 200", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "ACCEPTED"); });
+%}
+
+### Main cancel 40901
+POST {{base}}/api/send-orders/{{s7Main}}/cancel
+Authorization: Bearer {{s7Student}}
+Content-Type: application/json
+
+{"reason": "too late"}
+
+> {%
+  client.test("Main cancel 40901", function () { client.assert(response.status === 409 && response.body.code === 40901); });
+%}
+
+### Main verify 40001
+POST {{base}}/api/send-orders/{{s7Main}}/verify
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{"weightKg": 1.25, "fee": "8.50"}
+
+> {%
+  client.test("Main verify 40001", function () { client.assert(response.status === 400 && response.body.code === 40001); });
+%}
+
+### Main verify 40001
+POST {{base}}/api/send-orders/{{s7Main}}/verify
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{"weightKg": "0.000", "fee": "8.50"}
+
+> {%
+  client.test("Main verify 40001", function () { client.assert(response.status === 400 && response.body.code === 40001); });
+%}
+
+### Main verify 40001
+POST {{base}}/api/send-orders/{{s7Main}}/verify
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{"weightKg": "1.250", "fee": "8.500"}
+
+> {%
+  client.test("Main verify 40001", function () { client.assert(response.status === 400 && response.body.code === 40001); });
+%}
+
+### Main verify 200
+POST {{base}}/api/send-orders/{{s7Main}}/verify
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{"weightKg": "1.250", "fee": "8.50"}
+
+> {%
+  client.test("Main verify 200", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "VERIFIED"); });
+%}
+
+### Main collect 200
+POST {{base}}/api/send-orders/{{s7Main}}/collect
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{"trackingNo": "{{s7Track}}"}
+
+> {%
+  client.test("Main collect 200", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "COLLECTED"); });
+%}
+
+### Main reject 40901
+POST {{base}}/api/send-orders/{{s7Main}}/reject
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{"reason": "too late", "physicalReceived": true, "parcelReturned": true}
+
+> {%
+  client.test("Main reject 40901", function () { client.assert(response.status === 409 && response.body.code === 40901); });
+%}
+
+### Main dispatch 200
+POST {{base}}/api/send-orders/{{s7Main}}/dispatch
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Main dispatch 200", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "DISPATCHED"); });
+%}
+
+### Main detail Student
+GET {{base}}/api/send-orders/{{s7Main}}
+Authorization: Bearer {{s7Student}}
+
+> {%
+  client.test("Main detail Student", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "DISPATCHED" && response.body.data.weightKg === "1.250" && response.body.data.fee === "8.50" && response.body.data.dispatchedAt !== null); });
+%}
+
+### Student progress
+GET {{base}}/api/send-orders/{{s7Main}}/progress
+Authorization: Bearer {{s7Student}}
+
+> {%
+  client.test("Student progress", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.map(x => x.status).join(",") === "PENDING,ACCEPTED,VERIFIED,COLLECTED,DISPATCHED" && response.body.data.every(x => Object.keys(x).length === 2)); });
+%}
+
+### Student cannot see records
+GET {{base}}/api/send-orders/{{s7Main}}/records
+Authorization: Bearer {{s7Student}}
+
+> {%
+  client.test("Student cannot see records", function () { client.assert(response.status === 403 && response.body.code === 40301); });
+%}
+
+### Admin records
+GET {{base}}/api/send-orders/{{s7Main}}/records?page=1&size=10
+Authorization: Bearer {{s7Admin}}
+
+> {%
+  client.test("Admin records", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.total === 5 && response.body.data.records[0].action === "DISPATCH"); });
+%}
+
+### Staff filtered list
+GET {{base}}/api/send-orders?studentId=1&companyId=1&status=DISPATCHED&trackingNo={{s7Track}}
+Authorization: Bearer {{s7Staff}}
+
+> {%
+  client.test("Staff filtered list", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.total === 1 && response.body.data.records[0].id === client.global.get("s7Main")); });
+%}
+
+### Create Cancel
+POST {{base}}/api/send-orders
+Authorization: Bearer {{s7Student}}
+Content-Type: application/json
+
+{"companyId": "1", "senderName": "Step07 Sender", "senderPhone": "00000000001", "senderAddress": "Campus Test", "recipientName": "Step07 Receiver", "recipientPhone": "00000000002", "recipientAddress": "Test Address", "itemDescription": "STEP07-{{s7Track}}"}
+
+> {%
+  client.test("Create Cancel", function () { client.assert(response.status === 201 && response.body.code === 200 && response.body.data.status === "PENDING"); });
+  if (response.status === 201 && response.body.code === 200) { client.global.set("s7Cancel", response.body.data.id); }
+%}
+
+### Cancel cancel 200
+POST {{base}}/api/send-orders/{{s7Cancel}}/cancel
+Authorization: Bearer {{s7Student}}
+Content-Type: application/json
+
+{"reason": "test cancel"}
+
+> {%
+  client.test("Cancel cancel 200", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "CANCELLED"); });
+%}
+
+### Cancel accept 40901
+POST {{base}}/api/send-orders/{{s7Cancel}}/accept
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Cancel accept 40901", function () { client.assert(response.status === 409 && response.body.code === 40901); });
+%}
+
+### Create Reject
+POST {{base}}/api/send-orders
+Authorization: Bearer {{s7Student}}
+Content-Type: application/json
+
+{"companyId": "1", "senderName": "Step07 Sender", "senderPhone": "00000000001", "senderAddress": "Campus Test", "recipientName": "Step07 Receiver", "recipientPhone": "00000000002", "recipientAddress": "Test Address", "itemDescription": "STEP07-{{s7Track}}"}
+
+> {%
+  client.test("Create Reject", function () { client.assert(response.status === 201 && response.body.code === 200 && response.body.data.status === "PENDING"); });
+  if (response.status === 201 && response.body.code === 200) { client.global.set("s7Reject", response.body.data.id); }
+%}
+
+### Reject accept 200
+POST {{base}}/api/send-orders/{{s7Reject}}/accept
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{}
+
+> {%
+  client.test("Reject accept 200", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "ACCEPTED"); });
+%}
+
+### Reject verify 200
+POST {{base}}/api/send-orders/{{s7Reject}}/verify
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{"weightKg": "2.000", "fee": "0.00"}
+
+> {%
+  client.test("Reject verify 200", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "VERIFIED"); });
+%}
+
+### Reject collect 40902
+POST {{base}}/api/send-orders/{{s7Reject}}/collect
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{"trackingNo": "{{s7Track}}"}
+
+> {%
+  client.test("Reject collect 40902", function () { client.assert(response.status === 409 && response.body.code === 40902); });
+%}
+
+### Reject detail Staff
+GET {{base}}/api/send-orders/{{s7Reject}}
+Authorization: Bearer {{s7Staff}}
+
+> {%
+  client.test("Reject detail Staff", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "VERIFIED" && response.body.data.trackingNo === null); });
+%}
+
+### Reject reject 40001
+POST {{base}}/api/send-orders/{{s7Reject}}/reject
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{"reason": "missing return", "physicalReceived": true, "parcelReturned": false}
+
+> {%
+  client.test("Reject reject 40001", function () { client.assert(response.status === 400 && response.body.code === 40001); });
+%}
+
+### Reject reject 40001
+POST {{base}}/api/send-orders/{{s7Reject}}/reject
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{"reason": "verified requires return", "physicalReceived": false, "parcelReturned": false}
+
+> {%
+  client.test("Reject reject 40001", function () { client.assert(response.status === 400 && response.body.code === 40001); });
+%}
+
+### Reject reject 200
+POST {{base}}/api/send-orders/{{s7Reject}}/reject
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{"reason": "test return", "physicalReceived": true, "parcelReturned": true}
+
+> {%
+  client.test("Reject reject 200", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "REJECTED"); });
+%}
+
+### Reject detail Student
+GET {{base}}/api/send-orders/{{s7Reject}}
+Authorization: Bearer {{s7Student}}
+
+> {%
+  client.test("Reject detail Student", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "REJECTED" && response.body.data.weightKg === "2.000" && response.body.data.fee === "0.00" && response.body.data.trackingNo === null); });
+%}
+
+### Return flags in staff records
+GET {{base}}/api/send-orders/{{s7Reject}}/records
+Authorization: Bearer {{s7Staff}}
+
+> {%
+  client.test("Return flags in staff records", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.total === 4 && response.body.data.records[0].action === "REJECT" && response.body.data.records[0].physicalReceived === true && response.body.data.records[0].parcelReturned === true); });
+%}
+
+### Create EarlyReject
+POST {{base}}/api/send-orders
+Authorization: Bearer {{s7Student}}
+Content-Type: application/json
+
+{"companyId": "1", "senderName": "Step07 Sender", "senderPhone": "00000000001", "senderAddress": "Campus Test", "recipientName": "Step07 Receiver", "recipientPhone": "00000000002", "recipientAddress": "Test Address", "itemDescription": "STEP07-{{s7Track}}"}
+
+> {%
+  client.test("Create EarlyReject", function () { client.assert(response.status === 201 && response.body.code === 200 && response.body.data.status === "PENDING"); });
+  if (response.status === 201 && response.body.code === 200) { client.global.set("s7EarlyReject", response.body.data.id); }
+%}
+
+### EarlyReject reject 200
+POST {{base}}/api/send-orders/{{s7EarlyReject}}/reject
+Authorization: Bearer {{s7Staff}}
+Content-Type: application/json
+
+{"reason": "not received", "physicalReceived": false, "parcelReturned": false}
+
+> {%
+  client.test("EarlyReject reject 200", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "REJECTED"); });
+%}
+
+### EarlyReject detail Student
+GET {{base}}/api/send-orders/{{s7EarlyReject}}
+Authorization: Bearer {{s7Student}}
+
+> {%
+  client.test("EarlyReject detail Student", function () { client.assert(response.status === 200 && response.body.code === 200 && response.body.data.status === "REJECTED" && response.body.data.weightKg === null && response.body.data.fee === null); });
+%}
