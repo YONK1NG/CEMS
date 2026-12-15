@@ -132,4 +132,4 @@ npm run dev
 
 ## License
 
-MIT License（在确认项目授权并添加 LICENSE 文件后生效）。
+MIT License。
