@@ -83,34 +83,156 @@ CEMS 面向校园快递驿站业务场景，提供收件入库、取件通知、
 - database：数据库初始化及验证脚本
 - docs：项目技术文档
 
-## 快速启动
+## 快速启动（Quick Start）
 
-### 数据库
+### 1. 环境要求
 
-创建 MySQL 数据库环境，依次执行：
+| 工具 | 版本要求 |
+|---|---|
+| Java | JDK 21 |
+| Maven | 3.9.x |
+| MySQL | 8.0.16+，推荐 8.3.0 |
+| Node.js | >=22.12.0 且低于23 |
+| npm | 10.x |
+| IntelliJ IDEA | 推荐 |
+| Navicat | 可选 |
+
+本项目支持直接在 Windows 本地运行，无须安装 Docker。
+
+### 2. 下载项目
+
+```bash
+git clone https://github.com/YONK1NG/CEMS.git
+cd CEMS
+```
+
+也可以通过 GitHub 的 Code → Download ZIP 下载项目源码。
+
+### 3. 初始化数据库
+
+启动本地 MySQL 服务，使用 Navicat 或 MySQL 命令行工具依次执行：
 
 - database/schema.sql
 - database/seed.sql
 - database/verify.sql
 
-### 后端
+初始化完成后，数据库名称为 cems，共包含15张数据表及预置演示数据。
 
-使用 IntelliJ IDEA 打开 backend 目录并导入 Maven 工程。
+verify.sql 中的 violation_count 应全部为0。
 
-根据本地环境配置数据库连接信息和 JWT 签名密钥，启动 CemsApplication.java。
+初始化脚本仅需在全新数据库中执行一次，请勿对已有业务数据重复执行。
 
-后端默认端口：8080。
+### 4. 配置 JWT 密钥
 
-### 前端
+打开 Windows PowerShell，执行：
 
-进入 frontend 目录，执行：
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+$rng.Dispose()
+```
+
+复制生成的 Base64 字符串，用于后续 JWT 配置。
+
+### 5. 配置并启动后端
+
+使用 IntelliJ IDEA 打开 backend 目录，导入 pom.xml，等待 Maven 完成依赖下载，并将项目 SDK 设置为 JDK 21。
+
+进入 Run → Edit Configurations，为 CemsApplication 配置以下环境变量：
+
+| 环境变量 | 参数值 |
+|---|---|
+| DB_USERNAME | 本地 MySQL 用户名，默认为 root |
+| DB_PASSWORD | 本地 MySQL 密码 |
+| JWT_SECRET_BASE64 | 上一步生成的 Base64 密钥 |
+| JWT_TTL_SECONDS | 7200 |
+| SPRING_PROFILES_ACTIVE | dev |
+
+如果 MySQL 使用非默认端口或远程数据库，可以通过 DB_URL 指定实际 JDBC 连接地址。
+
+运行启动类：
+
+```text
+backend/src/main/java/com/cems/CemsApplication.java
+```
+
+后端默认运行在8080端口。
+
+健康检查：http://127.0.0.1:8080/api/health
+
+接口文档：http://127.0.0.1:8080/doc.html
+
+健康检查返回业务状态码200，表示后端数据库连接正常。
+
+也可以在已经安装 Maven 并配置上述环境变量的终端中执行：
 
 ```bash
+cd backend
+mvn spring-boot:run
+```
+
+### 6. 安装前端依赖并启动
+
+保持后端服务运行，打开新的终端，在项目根目录执行：
+
+```bash
+cd frontend
 npm ci
 npm run dev
 ```
 
-浏览器访问 http://127.0.0.1:5173/
+如果 Windows PowerShell 禁止执行 npm.ps1，可以使用：
+
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
+
+前端访问地址：http://127.0.0.1:5173/
+
+### 7. 演示账号
+
+| 角色 | 用户名 | 密码 |
+|---|---|---|
+| 管理员 | demo_admin | CemsDemo!2026 |
+| 工作人员 | demo_staff01 | CemsDemo!2026 |
+| 学生 | demo_student01 | CemsDemo!2026 |
+
+以上账号均来自数据库初始化脚本，仅供本地学习和功能演示使用。
+
+### 8. 服务端口
+
+| 服务 | 默认端口 |
+|---|---|
+| MySQL | 3306 |
+| Spring Boot | 8080 |
+| Vue / Vite | 5173 |
+
+系统运行期间需要保持上述三个服务正常运行。
+
+### 9. 常见问题
+
+**后端启动失败，提示 JWT_SECRET_BASE64 不合法**
+
+检查 JWT 环境变量是否正确配置，密钥进行 Base64 解码后至少需要32字节。
+
+**健康检查失败**
+
+确认 MySQL 服务已启动、数据库已初始化，并检查 DB_PASSWORD 和 DB_URL 配置。
+
+**前端登录失败或无法连接后端**
+
+确认 Spring Boot 已经启动，8080端口可正常访问。
+
+**npm ci 安装失败**
+
+检查 Node.js 和 npm 版本是否满足环境要求，并检查 npm Registry 网络连接。
+
+**8080或5173端口被占用**
+
+停止占用对应端口的其他程序，再重新启动项目。
 
 ## 演示账号
 
